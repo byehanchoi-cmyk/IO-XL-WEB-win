@@ -4,6 +4,9 @@ import type { GridRow, GridColumn } from '../store/gridStore';
  * Generates a print-friendly HTML table and triggers the browser's print dialog.
  */
 export const printGrid = async (columns: GridColumn[], rows: GridRow[], title: string = 'Analysis Result', mode: 'print' | 'pdf' = 'print'): Promise<void> => {
+    // Yield to the main thread briefly so React can render the loading/spinner states
+    await new Promise(resolve => setTimeout(resolve, 50));
+
     const dateStr = new Date().toLocaleString();
 
     // Create HTML content
@@ -109,37 +112,59 @@ export const printGrid = async (columns: GridColumn[], rows: GridRow[], title: s
                         </tr>
                     </thead>
                     <tbody>
-                        ${rows.map(row => {
-        // [Fix] Determine deletion status from actual row data
-        const isDeleted = Object.keys(row).some(key =>
-            key.endsWith('검토') && (String(row[key]).includes('삭제') || String(row[key]).toLowerCase().includes('delete'))
-        );
+                        ${(() => {
+            // Pre-calculate column information to avoid doing it per-row
+            const colDefs = columns.map(col => {
+                const baseColId = col.id.replace('_기준', '').replace('_비교', '');
+                const isRefOrComp = col.id.endsWith('_기준') || col.id.endsWith('_비교');
+                const diffFieldId = `${baseColId}_diff`;
+                return { id: col.id, isExists: col.id === 'exists', diffFieldId, isRefOrComp };
+            });
 
-        return `
-                                <tr class="${isDeleted ? 'deleted-row' : ''}">
-                                    ${columns.map(col => {
-            const value = row[col.id] ?? '';
-            let cellClass = '';
+            const htmlRows: string[] = [];
+            const len = rows.length;
+            for (let i = 0; i < len; i++) {
+                const row = rows[i];
 
-            if (col.id === 'exists') {
-                if (String(value).startsWith('Both')) cellClass = 'status-both';
-                else if (String(value).startsWith('Only Ref')) cellClass = 'status-ref';
-                else if (String(value).startsWith('Only Comp')) cellClass = 'status-comp';
+                // Determine deletion status handling standard Excel keys
+                let isDeleted = false;
+                for (const key in row) {
+                    if (key.endsWith('검토')) {
+                        const val = String(row[key]);
+                        if (val.includes('삭제') || val.toLowerCase().includes('delete')) {
+                            isDeleted = true;
+                            break;
+                        }
+                    }
+                }
+
+                let rowHtml = `<tr class="${isDeleted ? 'deleted-row' : ''}">`;
+
+                for (let j = 0; j < colDefs.length; j++) {
+                    const colDef = colDefs[j];
+                    const value = row[colDef.id] ?? '';
+                    let cellClass = '';
+
+                    if (colDef.isExists) {
+                        const valStr = String(value);
+                        if (valStr.startsWith('Both')) cellClass = 'status-both';
+                        else if (valStr.startsWith('Only Ref')) cellClass = 'status-ref';
+                        else if (valStr.startsWith('Only Comp')) cellClass = 'status-comp';
+                    }
+
+                    // Highlight differences
+                    const isDiffField = row[colDef.diffFieldId] === true && colDef.isRefOrComp;
+                    if (isDiffField) cellClass += ' diff-highlight';
+
+                    const contentClass = isDeleted ? 'deleted' : '';
+                    rowHtml += `<td class="${cellClass}"><span class="${contentClass}">${value}</span></td>`;
+                }
+
+                rowHtml += `</tr>`;
+                htmlRows.push(rowHtml);
             }
-
-            // Highlight differences
-            const baseColId = col.id.replace('_기준', '').replace('_비교', '');
-            const isDiffField = row[`${baseColId}_diff`] === true && (col.id.endsWith('_기준') || col.id.endsWith('_비교'));
-
-            if (isDiffField) cellClass += ' diff-highlight';
-
-            const contentClass = isDeleted ? 'deleted' : '';
-
-            return `<td class="${cellClass}"><span class="${contentClass}">${value}</span></td>`;
-        }).join('')}
-                                </tr>
-                            `;
-    }).join('')}
+            return htmlRows.join('');
+        })()}
                     </tbody>
                 </table>
             </div>
@@ -174,6 +199,9 @@ export const printGrid = async (columns: GridColumn[], rows: GridRow[], title: s
  * Generates a Summary Report PDF/Print out.
  */
 export const printSummaryReport = async (summary: any[], title: string = 'Analysis Summary', mode: 'print' | 'pdf' = 'print'): Promise<void> => {
+    // Yield to the main thread briefly so React can render the loading/spinner states
+    await new Promise(resolve => setTimeout(resolve, 50));
+
     const dateStr = new Date().toLocaleString();
 
     const html = `

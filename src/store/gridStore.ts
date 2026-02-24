@@ -2217,6 +2217,30 @@ export const useGridStore = create<GridState>()(
                     generateCheckSheet(compWb, compCheckRows);
 
                     // 5. Save Files
+                    // [Fix] Clean up Shared Formulas before saving to prevent ExcelJS crash
+                    const sanitizeFormulas = (wb: ExcelJS.Workbook) => {
+                        wb.worksheets.forEach(sheet => {
+                            sheet.eachRow((row) => {
+                                row.eachCell((cell) => {
+                                    if (cell.type === 6) { // ExcelJS.ValueType.Formula
+                                        // Flatten the formula to just its resulting value to prevent Shared Formula bugs
+                                        // when rows were deleted or moved.
+                                        const result = (cell.value as any)?.result;
+                                        if (result !== undefined) {
+                                            cell.value = result;
+                                        } else {
+                                            // Provide a fallback if no pre-calculated result exists
+                                            cell.value = cell.text || '';
+                                        }
+                                    }
+                                });
+                            });
+                        });
+                    };
+
+                    sanitizeFormulas(refWb);
+                    sanitizeFormulas(compWb);
+
                     // [Fix] Use specific options to minimize corruption risk & preserve features
                     const writeOptions: any = {
                         useStyles: true,

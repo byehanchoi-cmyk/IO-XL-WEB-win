@@ -4,6 +4,7 @@ export interface IElectronAPI {
     createDirectory: (path: string) => Promise<void>;
     fileExists: (path: string) => Promise<boolean>;
     showSaveDialog: (options: Electron.SaveDialogOptions) => Promise<Electron.SaveDialogReturnValue>;
+    showOpenDialog: (options: Electron.OpenDialogOptions) => Promise<Electron.OpenDialogReturnValue>;
     getPathForFile: (file: File) => string;
     path: {
         join: (...args: string[]) => Promise<string>;

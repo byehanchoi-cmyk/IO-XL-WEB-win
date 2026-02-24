@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('electron', {
     createDirectory: (path: string) => ipcRenderer.invoke('create-directory', path),
     fileExists: (path: string) => ipcRenderer.invoke('check-file-exists', path),
     showSaveDialog: (options: any) => ipcRenderer.invoke('show-save-dialog', options),
+    showOpenDialog: (options: any) => ipcRenderer.invoke('show-open-dialog', options),
     getPathForFile: (file: File) => webUtils.getPathForFile(file),
     path: {
         join: (...args: string[]) => ipcRenderer.invoke('path-join', ...args),

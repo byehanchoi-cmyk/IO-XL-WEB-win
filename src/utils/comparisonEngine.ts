@@ -137,15 +137,19 @@ export function filterMappings(mappings: MappingInfo[], config?: ColumnExclusion
     const { excludeUnnamed, patterns } = config;
 
     return mappings.filter((m) => {
-        const colName = m.refColumn;
+        const refName = m.refColumn || '';
+        const compName = m.compColumn || '';
         // Always keep PK/SK unless explicitly told otherwise, but usually they are required
         if (m.isPK || m.isSK) return true;
 
         if (excludeUnnamed) {
-            const lower = colName.toLowerCase();
+            const refLower = refName.toLowerCase();
+            const compLower = compName.toLowerCase();
+
             // Match "unnamed: n" or "column n" (Excel/Pandas defaults)
-            const isUnnamedGarbage = lower.startsWith('unnamed') || /^column\s*\d+$/i.test(lower);
-            if (isUnnamedGarbage) return false;
+            const isRefGarbage = refLower.startsWith('unnamed') || /^column\s*\d+$/i.test(refLower) || /^col\s*\d+$/i.test(refLower);
+            const isCompGarbage = (compLower && (compLower.startsWith('unnamed') || /^column\s*\d+$/i.test(compLower) || /^col\s*\d+$/i.test(compLower)));
+            if (isRefGarbage || isCompGarbage) return false;
         }
 
         if (patterns && patterns.length > 0) {
@@ -157,14 +161,16 @@ export function filterMappings(mappings: MappingInfo[], config?: ColumnExclusion
                 if (trimmed.startsWith('/') && trimmed.endsWith('/')) {
                     try {
                         const regex = new RegExp(trimmed.slice(1, -1), 'i');
-                        return regex.test(colName);
+                        return regex.test(refName) || (compName && regex.test(compName));
                     } catch {
                         // Fallback to string match
                     }
                 }
 
                 // Default: Simple string inclusion (case-insensitive)
-                return colName.toLowerCase().includes(trimmed.toLowerCase());
+                const lowerPattern = trimmed.toLowerCase();
+                return refName.toLowerCase().includes(lowerPattern) ||
+                    (compName && compName.toLowerCase().includes(lowerPattern));
             });
         }
 

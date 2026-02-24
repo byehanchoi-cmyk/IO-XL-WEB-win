@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useGridStore } from '../store/gridStore';
 import { CheckSquare, Square, X, Trash2 } from 'lucide-react';
+import { filterMappings } from '../utils/comparisonEngine';
 
 interface ReviewColumnSelectorProps {
     onClose: () => void;
@@ -14,8 +15,14 @@ export const ReviewColumnSelector: React.FC<ReviewColumnSelectorProps> = ({ onCl
         setLastRunConfig, generateConfigSnapshot,
         allGeneratedColumns, deleteColumn
     } = useGridStore();
+
+    const effectiveMappings = useMemo(() => {
+        // Only show columns that are actually targeted in the Mapping Screen
+        return filterMappings(mappings, columnExclusion).filter(m => m.isTarget && m.compColumn && m.compColumn.trim() !== '');
+    }, [mappings, columnExclusion]);
+
     const [selectedColumns, setSelectedColumns] = useState<Set<string>>(
-        new Set(mappings.filter(m => m.isTarget).map(m => m.refColumn))
+        new Set(effectiveMappings.filter(m => m.isTarget).map(m => m.refColumn))
     );
     const [showReviewRemarks, setShowReviewRemarks] = useState(selectedReviewColumns.includes('review_remarks'));
 
@@ -34,7 +41,7 @@ export const ReviewColumnSelector: React.FC<ReviewColumnSelectorProps> = ({ onCl
     };
 
     const handleSelectAll = () => {
-        setSelectedColumns(new Set(mappings.map(m => m.refColumn)));
+        setSelectedColumns(new Set(effectiveMappings.map(m => m.refColumn)));
     };
 
     const handleClearAll = () => {
@@ -42,22 +49,10 @@ export const ReviewColumnSelector: React.FC<ReviewColumnSelectorProps> = ({ onCl
     };
 
     const handleApply = () => {
-        const updatedMappings = mappings.map(mapping => ({
-            ...mapping,
-            isTarget: selectedColumns.has(mapping.refColumn)
-        }));
-
-        // [Fix] Integrated Key Stability & Last Info Persistence
-        // 1. Toggling review columns should only affect visibility and summary statistics.
-        // Re-running 'runComparison' calculates keys from raw files, overwriting manual compensation.
         const selectedArray = Array.from(selectedColumns);
         if (showReviewRemarks) selectedArray.push('review_remarks');
 
-        setMappings(updatedMappings);
         setSelectedReviewColumns(selectedArray);
-
-        // 2. [Maintenance of Last Info] Update lastRunConfig snapshot to reflect current mappings
-        // This prevents MappingScreen from showing "Configuration Changed" status unnecessarily.
         setLastRunConfig(generateConfigSnapshot());
 
         onClose();
@@ -77,7 +72,7 @@ export const ReviewColumnSelector: React.FC<ReviewColumnSelectorProps> = ({ onCl
                 <div className="p-6 border-b border-slate-700 flex items-center justify-between">
                     <div>
                         <h3 className="text-xl font-bold text-white mb-1">
-                            검토 대상 컬럼 선택
+                            검토열 선택
                         </h3>
                         <p className="text-sm text-slate-400">
                             비교 분석에 포함할 컬럼을 선택하세요
@@ -127,7 +122,7 @@ export const ReviewColumnSelector: React.FC<ReviewColumnSelectorProps> = ({ onCl
                             전체 해제
                         </button>
                         <div className="ml-auto text-sm text-slate-400 flex items-center">
-                            {selectedColumns.size} / {mappings.length} 선택됨
+                            {selectedColumns.size} / {effectiveMappings.length} 선택됨
                         </div>
                     </div>
                 </div>
@@ -135,7 +130,7 @@ export const ReviewColumnSelector: React.FC<ReviewColumnSelectorProps> = ({ onCl
                 {/* Column List */}
                 <div className="p-4 max-h-96 overflow-y-auto custom-scrollbar">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        {mappings.map(mapping => {
+                        {effectiveMappings.map(mapping => {
                             const isSelected = selectedColumns.has(mapping.refColumn);
                             return (
                                 <label

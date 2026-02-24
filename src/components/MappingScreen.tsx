@@ -382,9 +382,15 @@ export const MappingScreen: React.FC = () => {
 
     const handleSelectFolder = async () => {
         try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const handle = await (window as any).showDirectoryPicker();
-            setDirHandle(handle);
+            const result = await window.electron.showOpenDialog({
+                title: '저장 폴더 선택',
+                properties: ['openDirectory', 'createDirectory']
+            });
+            if (!result.canceled && result.filePaths.length > 0) {
+                const folderPath = result.filePaths[0];
+                const folderName = await window.electron.path.basename(folderPath);
+                setDirHandle({ name: folderName, path: folderPath });
+            }
         } catch (err) {
             console.error('Folder selection cancelled or failed:', err);
         }
@@ -419,13 +425,10 @@ export const MappingScreen: React.FC = () => {
 
         const fileName = `${saveOptions.name || 'config'}.json`;
 
-        if (dirHandle) {
+        if (dirHandle && dirHandle.path) {
             try {
-                const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const writable = await (fileHandle as any).createWritable();
-                await writable.write(JSON.stringify(config, null, 2));
-                await writable.close();
+                const fullPath = await window.electron.path.join(dirHandle.path, fileName);
+                await window.electron.writeFile(fullPath, JSON.stringify(config, null, 2));
                 alert(`파일이 선택하신[${dirHandle.name}] 폴더에 성공적으로 저장되었습니다.`);
                 setIsSaveModalOpen(false);
                 return;
@@ -1022,13 +1025,13 @@ export const MappingScreen: React.FC = () => {
                                                     value={m.compColumn}
                                                     onChange={(e) => handleMappingChange(m.refColumn, e.target.value)}
                                                 >
-                                                    <option value="">(미매칭)</option>
+                                                    <option value="" className="bg-white text-slate-800 font-medium">(미매칭)</option>
                                                     {/* [Resume Mode] Ensure current value is shown even if columns are missing */}
                                                     {(!finalFilteredCompColumns.includes(m.compColumn) && m.compColumn) && (
-                                                        <option value={m.compColumn}>{m.compColumn} (Saved)</option>
+                                                        <option value={m.compColumn} className="bg-white text-slate-800 font-medium">{m.compColumn} (Saved)</option>
                                                     )}
                                                     {finalFilteredCompColumns.map(col => (
-                                                        <option key={col} value={col}>{col}</option>
+                                                        <option key={col} value={col} className="bg-white text-slate-800 font-medium">{col}</option>
                                                     ))}
                                                 </select>
                                             </td>

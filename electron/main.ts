@@ -78,10 +78,15 @@ if (process.env.VITE_DEV_SERVER_URL) {
 // and "Error initiating printing via service" on specific macOS versions.
 // -------------------------------------------------------------------------
 app.commandLine.appendSwitch('disable-gpu');
-app.commandLine.appendSwitch('disable-software-rasterizer');
-app.commandLine.appendSwitch('disable-gpu-compositing');
+// app.commandLine.appendSwitch('disable-software-rasterizer'); // Can cause ContextResult::kFatalFailure if hardware GPU is off
+// app.commandLine.appendSwitch('disable-gpu-compositing'); // Must be enabled for UI rendering
 app.commandLine.appendSwitch('disable-gpu-rasterization');
 app.commandLine.appendSwitch('disable-features', 'PrintCompositorLPAC,PrintJobOop,PrintManagementChildProcess');
+
+// [Windows] Suppress "Failed to retrieve video device" DirectComposition error
+if (process.platform === 'win32') {
+    app.commandLine.appendSwitch('use-angle', 'swiftshader');
+}
 // -------------------------------------------------------------------------
 
 // Handle file operations via IPC
@@ -130,6 +135,10 @@ ipcMain.handle('check-file-exists', async (_event, filePath) => {
 
 ipcMain.handle('show-save-dialog', async (_event, options) => {
     return await dialog.showSaveDialog(options);
+});
+
+ipcMain.handle('show-open-dialog', async (_event, options) => {
+    return await dialog.showOpenDialog(options);
 });
 
 // Path utilities
@@ -437,6 +446,7 @@ const createWindow = () => {
         title: 'XL Compare',
         width: 1200,
         height: 800,
+        autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             nodeIntegration: false,
@@ -469,6 +479,17 @@ const createWindow = () => {
 
     // Open the DevTools.
     // mainWindow.webContents.openDevTools();
+
+    // DevTools Shortcut (Windows: F12 or Ctrl+Shift+I, Mac: Cmd+Shift+I or Cmd+Option+I)
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+        const isMacCmdI = input.meta && (input.shift || input.alt) && input.key.toLowerCase() === 'i';
+        const isWinCtrlI = input.control && input.shift && input.key.toLowerCase() === 'i';
+
+        if (input.key === 'F12' || isMacCmdI || isWinCtrlI) {
+            mainWindow.webContents.toggleDevTools();
+            event.preventDefault();
+        }
+    });
 };
 
 // This method will be called when Electron has finished

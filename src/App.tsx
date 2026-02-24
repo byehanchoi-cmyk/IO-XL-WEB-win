@@ -66,23 +66,7 @@ const App: React.FC = () => {
   const [isPrinting, setIsPrinting] = useState(false);
   const [isPdfExporting, setIsPdfExporting] = useState(false);
   const isProcessingPrint = useRef(false);
-  const headerTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
   const isWindows = (window as any).electron?.isWindows || false;
-  const [isHeaderVisible, setIsHeaderVisible] = useState(!isWindows);
-
-  const handleMouseEnterHeader = () => {
-    if (!isWindows) return;
-    if (headerTimeoutRef.current) clearTimeout(headerTimeoutRef.current);
-    setIsHeaderVisible(true);
-  };
-
-  const handleMouseLeaveHeader = () => {
-    if (!isWindows) return;
-    headerTimeoutRef.current = setTimeout(() => {
-      setIsHeaderVisible(false);
-    }, 1000);
-  };
 
   // Add Row/Column State
   const [isAddRowOpen, setIsAddRowOpen] = useState(false);
@@ -244,18 +228,8 @@ const App: React.FC = () => {
         </div>
       )}
 
-      {isWindows && (
-        <div
-          className="header-hit-area"
-          onMouseEnter={handleMouseEnterHeader}
-        />
-      )}
-
       <header
-        onMouseEnter={handleMouseEnterHeader}
-        onMouseLeave={handleMouseLeaveHeader}
-        className={`h-16 flex items-center justify-between px-6 bg-slate-950 border-b border-slate-800 z-30 shadow-lg ${isWindows ? `header-autohide ${isHeaderVisible ? 'visible' : 'hidden'}` : ''
-          }`}
+        className="h-16 shrink-0 flex items-center justify-between px-6 bg-slate-950 border-b border-slate-800 z-30 shadow-lg"
       >
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-3 group cursor-pointer" onClick={handleLogoClick}>
