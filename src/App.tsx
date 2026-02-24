@@ -335,7 +335,7 @@ const App: React.FC = () => {
                   <ChevronDown className="w-3 h-3 opacity-70" />
                 </div>
                 <span className="text-[10px] opacity-90 font-mono">
-                  ({targetMappingCount})
+                  ({useGridStore.getState().selectedReviewColumns.length})
                 </span>
               </button>
 
